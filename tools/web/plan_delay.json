@@ -1,0 +1,38 @@
+{
+ "size": [
+  320,
+  180
+ ],
+ "timeout": 180000,
+ "pre": [
+  {
+   "before": "record_sound.js"
+  }
+ ],
+ "steps": [
+  {
+   "until": "Entering main loop",
+   "timeout": 120000
+  },
+  {
+   "wait": 1500,
+   "click": [
+    310,
+    170
+   ]
+  },
+  {
+   "until": "delay page done",
+   "timeout": 120000
+  },
+  {
+   "eval": "om_recorded()"
+  },
+  {
+   "save": [
+    "sound.wav",
+    "om_wav()"
+   ]
+  }
+ ]
+}

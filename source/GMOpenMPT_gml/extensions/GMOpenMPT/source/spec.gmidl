@@ -1,0 +1,433 @@
+[gml_api]
+module GMOpenMPT;
+
+// GMOpenMPT: tracker music (.mod .xm .it .s3m .mptm and about 60 more) on libopenmpt.
+//
+// Flow: song = openmpt_load(file) -> player = new OpenMPTPlayer(song) -> player.play(). That part is GML (GMOpenMPT_Tools): it puts
+// the sound into one of GameMaker's audio queues. The functions here are the engine under it: they work out the sound, and know
+// what happens in the song when.
+//
+// Two places in a song: where the next sound is worked out (openmpt_render), and what the player hears now (openmpt_sync tells it).
+// Changes (volumes, seeks) work at the first; events, openmpt_get_state and levels tell about the second.
+//
+// Counting: channels, rows, orders, patterns and subsongs from 0; instruments and samples from 1, as trackers do (0 = none).
+// Notes: 60 = middle C, 69 = A.
+//
+// Functions that can fail return an OpenMPTError (Ok = 0); openmpt_last_error() explains it.
+
+[global, bind = typed_gml]
+enum OpenMPTError : int32
+{
+    Ok = 0,
+    NoSong = -1,             // this number is no song, or it was freed
+    InvalidArgument = -2,
+    Failed = -3
+}
+
+// openmpt_set_option
+[global, bind = typed_gml]
+enum OpenMPTOption : int32
+{
+    Volume = 0,              // 0 to 4, default 1. Can move over seconds, like the next three
+    StereoWidth = 1,         // 0 = mono, 1 = as the song wants it (default), up to 2
+    Tempo = 2,               // 0.1 to 4 times as fast, same pitch. Default 1
+    Pitch = 3,               // 0.1 to 4 times as high, same tempo. Default 1
+    Loops = 4,               // how often it starts again at its end. 0 = plays once (default), -1 = for ever
+    Interpolation = 5,       // an OpenMPTInterpolation
+    Ramping = 6,             // softens the start of notes against clicks: -1 = libopenmpt decides (default), 0 = off, up to 10
+    Amiga = 7,               // an OpenMPTAmiga
+    SampleRate = 8,          // of the sound it makes: 8000 to 192000, default 48000
+    SeekSamples = 9          // 1 (default) = long notes sound after a seek too. 0 = seeks are quicker
+}
+
+[global, bind = typed_gml]
+enum OpenMPTInterpolation : int32
+{
+    Default = 0,             // the best: Sinc. openmpt_get_option then says Sinc
+    None = 1,                // sharp and noisy, as old sound cards
+    Linear = 2,
+    Cubic = 4,
+    Sinc = 8
+}
+
+// Amiga songs (.mod) as an Amiga plays them
+[global, bind = typed_gml]
+enum OpenMPTAmiga : int32
+{
+    Off = 0,                 // default: clean
+    Auto = 1,
+    A500 = 2,                // duller
+    A1200 = 3,
+    Unfiltered = 4
+}
+
+// When a change happens: at once, or with the next row, beat, measure or pattern of the song
+[global, bind = typed_gml]
+enum OpenMPTWhen : int32
+{
+    Now = 0,
+    Row = 1,
+    Beat = 2,
+    Measure = 3,
+    Pattern = 4
+}
+
+[global, bind = typed_gml]
+enum OpenMPTEventType : int32
+{
+    Row = 0,
+    Beat = 1,
+    Measure = 2,
+    Pattern = 3,             // another place of the order list begins
+    Note = 4,                // a note starts: channel, note, instrument. One event for each
+    Loop = 5,                // the song starts again. loops = how often it did
+    End = 6                  // the song is over and silent
+}
+
+// openmpt_on_event: add up the ones you want
+[global, bind = typed_gml]
+enum OpenMPTEventMask : int32
+{
+    Row = 1,
+    Beat = 2,
+    Measure = 4,
+    Pattern = 8,
+    Note = 16,
+    Loop = 32,
+    End = 64,
+    All = 127
+}
+
+// openmpt_get_name, openmpt_find_name
+[global, bind = typed_gml]
+enum OpenMPTName : int32
+{
+    Channel = 0,
+    Instrument = 1,
+    Sample = 2,              // authors often write messages in these
+    Pattern = 3,
+    Order = 4,
+    Subsong = 5
+}
+
+// Other values of a cell's note
+[global, bind = typed_gml]
+enum OpenMPTNote : int32
+{
+    None = -1,
+    Off = -2,                // let go: the instrument fades or ends its own way
+    Cut = -3,
+    Fade = -4,
+    Other = -5
+}
+
+[global, bind = typed_gml]
+enum OpenMPTFormat : int32
+{
+    Int16 = 0,               // buffer_s16, stereo: 4 bytes a frame
+    Float32 = 1              // buffer_f32, stereo: 8 bytes a frame. Can go above 1
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global]
+class `[[OpenMPTInfo]]` prototype Object
+{
+    [field] property title : string { get; set; }
+    [field] property artist : string { get; set; }          // only a few formats have it
+    [field] property type : string { get; set; }            // "it", "mod"...
+    [field] property type_long : string { get; set; }       // "Impulse Tracker"
+    [field] property container : string { get; set; }       // packed in: "umx", "mmcmp"... or ""
+    [field] property tracker : string { get; set; }         // the program that wrote it
+    [field] property date : string { get; set; }
+    [field] property duration : real { get; set; }          // seconds, of this subsong
+    [field] property bpm : real { get; set; }               // beats a minute at its start, about
+    [field] property channels : int32 { get; set; }
+    [field] property instruments : int32 { get; set; }      // 0 = the song uses its samples as instruments
+    [field] property samples : int32 { get; set; }
+    [field] property patterns : int32 { get; set; }
+    [field] property orders : int32 { get; set; }
+    [field] property subsongs : int32 { get; set; }
+    [field] property subsong : int32 { get; set; }
+}
+
+// What the player hears now
+[global]
+class `[[OpenMPTState]]` prototype Object
+{
+    [field] property order : int32 { get; set; }
+    [field] property pattern : int32 { get; set; }
+    [field] property row : int32 { get; set; }
+    [field] property rows : int32 { get; set; }             // of this pattern
+    [field] property seconds : real { get; set; }           // where in the song
+    [field] property tempo : real { get; set; }             // the tracker's own numbers
+    [field] property speed : int32 { get; set; }
+    [field] property bpm : real { get; set; }               // beats a minute, with OpenMPTOption.Tempo
+    [field] property rows_per_beat : int32 { get; set; }
+    [field] property rows_per_measure : int32 { get; set; }
+    [field] property loops : int32 { get; set; }            // how often it started again
+    [field] property playing : int32 { get; set; }          // notes that sound
+    [field] property ended : bool { get; set; }             // the end was heard
+    [field] property finished : bool { get; set; }          // the end was worked out: openmpt_render gives nothing more
+    [field] property rendered : real { get; set; }          // frames worked out so far
+    [field] property heard : real { get; set; }             // frames heard so far
+    [field] property loop_frame : real { get; set; }        // the rendered frame at which the song started the last time
+}
+
+[global]
+class `[[OpenMPTEvent]]` prototype Object
+{
+    [field, type_hint = `OpenMPTEventType`]
+    property type : gmval { get; set; }
+    [field] property song : real { get; set; }
+    [field] property order : int32 { get; set; }
+    [field] property pattern : int32 { get; set; }
+    [field] property row : int32 { get; set; }
+    [field] property seconds : real { get; set; }           // where in the song
+    [field] property late : real { get; set; }              // seconds since it was heard
+    [field] property loops : int32 { get; set; }
+    [field] property channel : int32 { get; set; }          // Note: -1 with the others
+    [field] property note : int32 { get; set; }
+    [field] property instrument : int32 { get; set; }       // 0 = the one before
+}
+
+// One place of a pattern
+[global]
+class `[[OpenMPTCell]]` prototype Object
+{
+    [field] property note : int32 { get; set; }             // 0 to 127, or an OpenMPTNote
+    [field] property instrument : int32 { get; set; }       // 0 = none
+    [field] property volume_command : int32 { get; set; }   // libopenmpt's numbers: 0 = none, 1 = volume
+    [field] property volume : int32 { get; set; }
+    [field] property effect : int32 { get; set; }           // libopenmpt's numbers: 0 = none
+    [field] property parameter : int32 { get; set; }
+}
+
+// openmpt_get_channel, openmpt_get_instrument
+[global]
+class `[[OpenMPTStrip]]` prototype Object
+{
+    [field] property name : string { get; set; }
+    [field] property volume : real { get; set; }            // where it is going, when it moves
+    [field] property pan : real { get; set; }
+    [field] property muted : bool { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function openmpt_get_version() : string;
+
+// Of libopenmpt
+[global, bind = typed_gml]
+function openmpt_library_version() : string;
+
+// HTML5: false for a moment after the start, while the browser gets WebAssembly ready. True everywhere else
+[global, bind = typed_gml]
+function openmpt_is_ready() : bool;
+
+// The rate of the device's own sound where it is known (browsers), else 48000. Nothing has to be converted at this rate
+[global, bind = typed_gml]
+function openmpt_preferred_rate() : int32;
+
+// Why the last call failed, "" if it worked
+[global, bind = typed_gml]
+function openmpt_last_error() : string;
+
+// The file types it knows: "mptm;mod;s3m;xm;it..."
+[global, bind = typed_gml]
+function openmpt_extensions() : string;
+
+[global, finish_fn, bind = typed_gml]
+function openmpt_shutdown() : unit;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Songs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Does this look like a song? Quick: it only reads the start. A file can look right and still be broken
+[global, bind = typed_gml]
+function openmpt_probe([type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval, [type_hint = `real?`] size : gmval) : bool;
+
+// Opens a song from a buffer, which can be deleted right after. Returns its number, or 0: openmpt_last_error(). openmpt_load opens files
+[global, bind = typed_gml]
+function openmpt_load_buffer([type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval, [type_hint = `real?`] size : gmval) : real;
+
+[global, bind = typed_gml]
+function openmpt_free(song : real) : bool;
+
+[global, bind = typed_gml]
+function openmpt_exists(song : real) : bool;
+
+[global, bind = typed_gml]
+function openmpt_count() : int32;
+
+[global, bind = typed_gml, type_hint = `OpenMPTInfo`]
+function openmpt_get_info(song : real) : gmval;
+
+// The author's comments, lines end with "\n"
+[global, bind = typed_gml]
+function openmpt_get_message(song : real) : string;
+
+// What libopenmpt found odd in the file, or ""
+[global, bind = typed_gml]
+function openmpt_get_warnings(song : real) : string;
+
+// kind: an OpenMPTName. "" = it has none
+[global, bind = typed_gml]
+function openmpt_get_name(song : real, kind : int32, index : int32) : string;
+
+// The number of the first one with that name (capitals don't matter), or -1
+[global, bind = typed_gml]
+function openmpt_find_name(song : real, kind : int32, name : string) : int32;
+
+// Other songs in the same file. Starts it from its beginning
+[global, bind = typed_gml]
+function openmpt_select_subsong(song : real, subsong : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Patterns
+// ---------------------------------------------------------------------------------------------------------------------
+
+// The pattern at a place of the order list. -1 = the song ends there, -2 = skipped
+[global, bind = typed_gml]
+function openmpt_order_pattern(song : real, order : int32) : int32;
+
+[global, bind = typed_gml]
+function openmpt_pattern_rows(song : real, pattern : int32) : int32;
+
+[global, bind = typed_gml, type_hint = `OpenMPTCell`]
+function openmpt_get_cell(song : real, pattern : int32, row : int32, channel : int32) : gmval;
+
+// A pattern as a tracker shows it: rows end with "\n", channels with "\t". "C-5 01 v64 A06"
+[global, bind = typed_gml]
+function openmpt_pattern_text(song : real, pattern : int32) : string;
+
+// Seconds from the start of the subsong to this place, or -1 when it never comes there
+[global, bind = typed_gml]
+function openmpt_time_at(song : real, order : int32, row : int32) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Sound
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function openmpt_set_option(song : real, option : int32, value : real, [type_hint = `real?`] seconds : gmval) : int32;
+
+[global, bind = typed_gml]
+function openmpt_get_option(song : real, option : int32) : real;
+
+// Works out the next frames (one frame = left and right), and writes them into the buffer. offset in bytes; format: an OpenMPTFormat,
+// default Int16. Returns how many frames it wrote: fewer at the end of the song, then 0. Or an OpenMPTError
+[global, bind = typed_gml]
+function openmpt_render(song : real, [type_hint = buffer] buffer : gmval, offset : real, frames : int32, [type_hint = `int32?`] format : gmval) : int32;
+
+// Tells the engine how many of the frames so far were heard; the events until there go to the callback. Returns their number.
+// OpenMPTPlayer does this. Without any call of it, openmpt_get_state and the levels are those of the last openmpt_render
+[global, bind = typed_gml]
+function openmpt_sync(song : real, frames : real) : int32;
+
+// Forget what was worked out and not heard yet: it will not be. After a seek, when the queue was emptied
+[global, bind = typed_gml]
+function openmpt_drop_pending(song : real) : int32;
+
+// callback(OpenMPTEvent) gets the events of openmpt_sync, in the next step. mask: OpenMPTEventMask, default all but Row and Note.
+// undefined = no more events
+[global, bind = typed_gml]
+function openmpt_on_event(song : real, [type_hint = `func?`] callback : gmval, [type_hint = `int32?`] mask : gmval) : int32;
+
+[global, bind = typed_gml, type_hint = `OpenMPTState`]
+function openmpt_get_state(song : real) : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Moving
+// ---------------------------------------------------------------------------------------------------------------------
+
+// To the row at or before that time. Returns the seconds where it is now
+[global, bind = typed_gml]
+function openmpt_seek(song : real, seconds : real) : real;
+
+[global, bind = typed_gml]
+function openmpt_seek_order(song : real, order : int32, row : int32) : real;
+
+// Goes there without a break in the sound, with the next beat, measure or pattern: from the calm part of a song to the fight
+[global, bind = typed_gml]
+function openmpt_jump(song : real, order : int32, [type_hint = `int32?`] row : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Channels and instruments
+// ---------------------------------------------------------------------------------------------------------------------
+
+// channel -1 = all. volume 0 to 4, times what the song does. seconds: how long it takes to get there
+[global, bind = typed_gml]
+function openmpt_channel_volume(song : real, channel : int32, volume : real, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+// A muted channel goes on silently: it comes back in the middle of its notes
+[global, bind = typed_gml]
+function openmpt_channel_mute(song : real, channel : int32, muted : bool, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+// 0 = where the song has it, -1 = all the way to the left, 1 = to the right, between = a part of the way
+[global, bind = typed_gml]
+function openmpt_channel_pan(song : real, channel : int32, pan : real, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+[global, bind = typed_gml, type_hint = `OpenMPTStrip`]
+function openmpt_get_channel(song : real, channel : int32) : gmval;
+
+// How loud the channel is now, 0 to 1: the louder one of left and right. For a meter
+[global, bind = typed_gml]
+function openmpt_channel_level(song : real, channel : int32) : real;
+
+// All of them at once: buffer_f32 left and right for each channel. Returns the number of channels. offset in bytes
+[global, bind = typed_gml]
+function openmpt_get_levels(song : real, [type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval) : int32;
+
+// The same for an instrument, in whatever channel it plays. instrument 0 = all
+[global, bind = typed_gml]
+function openmpt_instrument_volume(song : real, instrument : int32, volume : real, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+[global, bind = typed_gml]
+function openmpt_instrument_mute(song : real, instrument : int32, muted : bool, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+[global, bind = typed_gml]
+function openmpt_instrument_pan(song : real, instrument : int32, pan : real, [type_hint = `real?`] seconds : gmval, [type_hint = `OpenMPTWhen?`] when : gmval) : int32;
+
+[global, bind = typed_gml, type_hint = `OpenMPTStrip`]
+function openmpt_get_instrument(song : real, instrument : int32) : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Notes of the game
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Plays a note into the song, as soon as the sound that is already queued is over. Returns its number, or an OpenMPTError.
+// volume 0 to 1, pan -1 to 1. Default 1 and 0
+[global, bind = typed_gml]
+function openmpt_note_play(song : real, instrument : int32, note : int32, [type_hint = `real?`] volume : gmval, [type_hint = `real?`] pan : gmval) : real;
+
+// semitones: -24 to 24, higher or lower than its note. Not for AdLib instruments
+[global, bind = typed_gml]
+function openmpt_note_set(song : real, id : real, volume : real, pan : real, semitones : real) : bool;
+
+// Lets go of the key: the instrument fades or ends its own way
+[global, bind = typed_gml]
+function openmpt_note_off(song : real, id : real) : bool;
+
+// With the fade of the instrument
+[global, bind = typed_gml]
+function openmpt_note_fade(song : real, id : real) : bool;
+
+// At once
+[global, bind = typed_gml]
+function openmpt_note_stop(song : real, id : real) : bool;
+
+[global, bind = typed_gml]
+function openmpt_note_playing(song : real, id : real) : bool;
+
+// One note alone, from its start, as buffer_s16 stereo: for a sound that plays at once. hold = seconds until the key is let go,
+// below 0 = never. Returns the frames written: fewer than the buffer has room for when the note is over. openmpt_note_sound makes a
+// GameMaker sound of it
+[global, bind = typed_gml]
+function openmpt_note_render(song : real, instrument : int32, note : int32, volume : real, hold : real, [type_hint = buffer] buffer : gmval, offset : real) : int32;

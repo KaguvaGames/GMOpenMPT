@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMOpenMPT_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMOpenMPT_Tools",
+  "parent":{"name":"GMOpenMPT","path":"folders/GMOpenMPT.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

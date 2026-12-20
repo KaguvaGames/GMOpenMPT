@@ -1,0 +1,69 @@
+{
+ "timeout": 900000,
+ "steps": [
+  {
+   "until": "Entering main loop",
+   "timeout": 120000
+  },
+  {
+   "wait": 1500,
+   "click": [
+    1270,
+    710
+   ]
+  },
+  {
+   "until": "shot tests ",
+   "timeout": 600000
+  },
+  {
+   "shot": "tests"
+  },
+  {
+   "until": "shot menu ",
+   "timeout": 120000
+  },
+  {
+   "shot": "menu"
+  },
+  {
+   "until": "shot player ",
+   "timeout": 120000
+  },
+  {
+   "shot": "player"
+  },
+  {
+   "until": "shot chip ",
+   "timeout": 120000
+  },
+  {
+   "shot": "chip"
+  },
+  {
+   "until": "shot action ",
+   "timeout": 120000
+  },
+  {
+   "shot": "action"
+  },
+  {
+   "until": "shot fight ",
+   "timeout": 120000
+  },
+  {
+   "shot": "fight"
+  },
+  {
+   "until": "shot keys ",
+   "timeout": 120000
+  },
+  {
+   "shot": "keys"
+  },
+  {
+   "until": "RESULT=",
+   "timeout": 60000
+  }
+ ]
+}

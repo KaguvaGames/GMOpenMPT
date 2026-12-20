@@ -1,0 +1,65 @@
+# GMOpenMPT
+
+Tracker music for GameMaker: .mod, .xm, .s3m, .it, .mptm and about 60 other kinds, played by [libopenmpt](https://lib.openmpt.org/libopenmpt/) 0.8.10. A song of a minute has 10 to 50 KB, and the game has every channel of it in its hands. Every function starts with `openmpt_`.
+
+- **Play:** any number of songs at once, loops, fades, seeks, tempo and pitch on their own, stereo width, subsongs.
+- **Music that grows with the action:** volume, mute and place of every channel and every instrument, at once or on the next beat, measure or pattern. Jumps to another part of the song in time with it.
+- **The game follows the music:** events on rows, beats, measures, patterns, notes and the end, at the moment they are heard; levels of the channels; the patterns themselves, to show them.
+- **Notes of the game** with the instruments of the song, inside the music or as a GameMaker sound of their own.
+- **GameMaker's own audio:** the sound goes through an audio queue, so gains, emitters, buses and effects work. A player in GML keeps it filled, and fills more when frames are slow.
+- **Songs as sounds or WAV files,** for when they only have to play.
+
+```gml
+// Create
+song = openmpt_load("rising_action.it");
+player = new OpenMPTPlayer(song, { loops: -1 });
+player.play();
+layers = [["Pad 1", "Pad 2"], ["Bass"], ["Kick", "Snare", "Hat"], ["Lead"]];
+
+// when there is more to do
+openmpt_layers(song, layers, min(3, instance_number(obj_enemy)), 0.5, OpenMPTWhen.Beat);
+
+// Clean Up
+player.destroy();
+```
+
+**[The guide](docs/GUIDE.md)** has every function. [Notes for developers](docs/HANDOFF.md) tell how it is built.
+
+![The player](docs/pictures/player.png)
+![The action scene](docs/pictures/action.png)
+
+## Status
+
+Version 1.0.0, 2026-12-19, GameMaker runtime 2024.14.4.268. The demo tests itself with 437 checks; the same songs give the same samples, bit for bit, on every platform in the table.
+
+| Platform | Self-test | Where |
+|---|---|---|
+| Windows x64 | 437 passed, 0 failed | a PC |
+| macOS (Apple processor) | 436 passed, 0 failed (one check was left out because a frame took 0.7 s; 437 the run before) | a Mac mini |
+| Linux x64 | 437 passed, 0 failed | Ubuntu 24.04, a virtual machine |
+| HTML5 | 435 passed, 0 failed (two checks need what browsers do not tell) | Edge without a window, drawing without a graphics card |
+| Android | 437 passed, 0 failed | emulator, Android 15, arm64 |
+| iOS | 437 passed, 0 failed | iPhone 17 simulator |
+
+The engine alone has 263 more checks, with 2523 broken or cut files: no crash.
+
+**Not tried:** real phones, Intel Macs, 32-bit Android, YYC, Firefox and Safari, songs from real trackers of every kind, and nobody has listened to it yet: the sound was measured.
+
+- **Speed:** a second of music takes 0.6 to 1.8 ms on the Mac mini, 24 to 52 ms on a slow PC, for 4 and 11 channels.
+- **Delay and gaps:** 0.15 to 0.2 s of sound wait in the queue. 40 seconds of play had no gap on any platform as long as no frame took longer than what waits. Recorded, from the call to the sound: 0.21 s on Linux (0.14 to 0.36), 0.2 to 0.4 s in Edge on a page with slow frames. The recordings had one dropout of 43 ms on the Linux virtual machine, where a plain GameMaker sound had seven, and none in Edge. Windows, Mac and phones were not recorded: there the game's own numbers say 0.15 to 0.2 s, plus what the device needs.
+- **Size:** 1.8 MB on Windows, 2.4 MB on Linux, 3.3 MB on a phone's Android processor; 0.6 MB compressed in a browser.
+
+## The demo
+
+The project in `source/GMOpenMPT_gml`: a player with the moving pattern, levels and mutes; a small game whose music gains layers as more enemies come; a keyboard for the song's instruments; and the self-test. The two songs were written for it by `tools/music/make_songs.py` and belong to this repository, with its licence.
+
+## Know before you use it
+
+- A change to the music is heard after what waits in the queue: 0.15 to 0.2 seconds, or what you choose ([delay and gaps](docs/GUIDE.md#8-delay-and-gaps)).
+- In browsers the sound stops whenever the game stands still, as all of GameMaker's sound does there.
+- Songs from the well-known module sites mostly belong to their authors. Ask them before you ship one.
+- No VST plugins: songs of OpenMPT that need them play without. MIDI files are not supported.
+
+## Licence
+
+[LICENSE](LICENSE). The libraries inside are free ones (BSD, MIT, zlib, CC0, public domain): [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt) has their texts, which belong into the credits of your game.
