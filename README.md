@@ -60,6 +60,11 @@ The project in `source/GMOpenMPT_gml`: a player with the moving pattern, levels 
 - Songs from the well-known module sites mostly belong to their authors. Ask them before you ship one.
 - No VST plugins: songs of OpenMPT that need them play without. MIDI files are not supported.
 
+## Support
+
+GMOpenMPT is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 [LICENSE](LICENSE). The libraries inside are free ones (BSD, MIT, zlib, CC0, public domain): [LICENSE-THIRD-PARTY.txt](LICENSE-THIRD-PARTY.txt) has their texts, which belong into the credits of your game.
