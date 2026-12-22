@@ -11,6 +11,8 @@ if (os_browser == browser_not_a_browser && os_type != os_android && os_type != o
 // page, then the log file, and the game ends
 autotest = DEMO_AUTOTEST || (os_browser == browser_not_a_browser && environment_get_variable("GMOPENMPT_AUTOTEST") != "");
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("autotest", parameter_string(_i)) > 0) autotest = true;
+// On phones the unattended run is silent, also the player page that stays open after it: everything still plays, at volume 0
+if (autotest && (os_type == os_android || os_type == os_ios)) audio_master_gain(0);
 // GMOPENMPT_DELAY=1, -delay or ?delay=1: the page that tools/measure records
 var _delay = os_browser == browser_not_a_browser && environment_get_variable("GMOPENMPT_DELAY") != "";
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("delay", parameter_string(_i)) > 0) _delay = true;

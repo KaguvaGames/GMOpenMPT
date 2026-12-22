@@ -58,3 +58,9 @@ Download the makefile archive from lib.openmpt.org, note its sha512, run `tools/
 - extgen's C++ writes into buffers without telling GameMaker how much: `buffer_set_used_size` before `buffer_copy`, `audio_queue_sound` and `buffer_save`.
 - `set_position_seconds` of libopenmpt goes to the first row **after** that time. `Song::seek` goes one back.
 - `note.set_note_finetune` depends on the instrument's midi settings: `Song` bends notes itself.
+
+## Open: one gap on the Pixel 9 (2026-12-22)
+The first silent run on a real Pixel 9 had one gap in the 40 s long-play test, about 6 s in, with no frame over 24 ms and nothing in the
+phone's log. GameMaker said the queue had ended while the player still counted about 0.17 s in it, and `__queue_again` queued that
+part again (the clock was then 0.24 s behind). The second run passed with no gap. The long-play test now prints the last 40 frames
+(`GOM: trace` in logcat) when a gap comes: run it a few times on a real Android phone, also with the screen dimming, to find the cause.

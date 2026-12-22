@@ -918,10 +918,33 @@ function om_long()
     _t.from = current_time;
     _t.slowest = 0;
     _t.told = 0;
+    _t.trace = [];
+    _t.gaps_seen = 0;
+    _t.after = 0;
     om_until(function()
     {
         var _t = global.om_state.shared, _p = _t.player, _now = current_time - _t.from;
         _t.slowest = max(_t.slowest, delta_time / 1000);
+        // what each frame saw, kept for the last 40 frames: printed (logcat / console only) when a gap comes, to find its cause
+        var _in = _p.__sound >= 0 && audio_is_playing(_p.__sound) ? audio_sound_get_track_position(_p.__sound) : -1;
+        array_push(_t.trace, $"{_now} d{round(delta_time / 1000)} in{round(_in * 100000) / 100} at{_p.__at - _p.__base} heard{_p.__heard - _p.__base} made{_p.__rendered - _p.__base} lost{round(_p.__lost)} n{array_length(_p.__pieces)} q{_p.__sound}");
+        if (array_length(_t.trace) > 40) array_delete(_t.trace, 0, 1);
+        if (_p.gaps != _t.gaps_seen)
+        {
+            _t.gaps_seen = _p.gaps;
+            _t.after = 12;
+            show_debug_message($"GOM: trace gap {_p.gaps}, pieces start at:");
+            var _starts = "";
+            for (var _i = 0; _i < array_length(_p.__pieces); _i++) _starts += $" {_p.__pieces[_i].start - _p.__base}";
+            show_debug_message("GOM: trace" + _starts);
+            for (var _i = 0; _i < array_length(_t.trace); _i++) show_debug_message("GOM: trace " + _t.trace[_i]);
+            _t.trace = [];
+        }
+        else if (_t.after > 0)
+        {
+            _t.after--;
+            show_debug_message("GOM: trace " + array_last(_t.trace));
+        }
         if (_now > _t.told && _p.__sound >= 0)
         {
             _t.told = _t.told < 200 ? _t.told + 50 : _t.told + 10000;

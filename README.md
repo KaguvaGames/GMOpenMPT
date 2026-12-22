@@ -40,13 +40,15 @@ Version 1.0.0, 2026-12-19, GameMaker runtime 2024.14.4.268. The demo tests itsel
 | HTML5 | 435 passed, 0 failed (two checks need what browsers do not tell) | Edge without a window, drawing without a graphics card |
 | Android | 437 passed, 0 failed | emulator, Android 15, arm64 |
 | iOS | 437 passed, 0 failed | iPhone 17 simulator |
+| iOS, real phone | 437 passed, 0 failed (silent: volume 0) | iPhone 13 |
+| Android, real phone | 437 passed, 0 failed (silent). An earlier run had 435 passed, 1 failed: one gap in 40 s of play with no slow frame, not seen again; the test now prints what each frame saw when a gap comes | Pixel 9, Android 17 |
 
 The engine alone has 263 more checks, with 2523 broken or cut files: no crash.
 
-**Not tried:** real phones, Intel Macs, 32-bit Android, YYC, Firefox and Safari, songs from real trackers of every kind, and nobody has listened to it yet: the sound was measured.
+**Not tried:** other phones than these two, Intel Macs, 32-bit Android, YYC, Firefox and Safari, songs from real trackers of every kind, and nobody has listened to it yet: the sound was measured.
 
 - **Speed:** a second of music takes 0.6 to 1.8 ms on the Mac mini, 24 to 52 ms on a slow PC, for 4 and 11 channels.
-- **Delay and gaps:** 0.15 to 0.2 s of sound wait in the queue. 40 seconds of play had no gap on any platform as long as no frame took longer than what waits. Recorded, from the call to the sound: 0.21 s on Linux (0.14 to 0.36), 0.2 to 0.4 s in Edge on a page with slow frames. The recordings had one dropout of 43 ms on the Linux virtual machine, where a plain GameMaker sound had seven, and none in Edge. Windows, Mac and phones were not recorded: there the game's own numbers say 0.15 to 0.2 s, plus what the device needs.
+- **Delay and gaps:** 0.15 to 0.2 s of sound wait in the queue. 40 seconds of play had no gap on any platform as long as no frame took longer than what waits. Recorded, from the call to the sound: 0.21 s on Linux (0.14 to 0.36), 0.2 to 0.4 s in Edge on a page with slow frames. The recordings had one dropout of 43 ms on the Linux virtual machine, where a plain GameMaker sound had seven, and none in Edge. Windows, Mac and phones were not recorded (the phones ran silent): there the game's own numbers say 0.15 to 0.2 s, plus what the device needs.
 - **Size:** 1.8 MB on Windows, 2.4 MB on Linux, 3.3 MB on a phone's Android processor; 0.6 MB compressed in a browser.
 
 ## The demo
