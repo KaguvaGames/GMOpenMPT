@@ -28,6 +28,20 @@ player.destroy();
 ![The player](docs/pictures/player.png)
 ![The action scene](docs/pictures/action.png)
 
+## When to use it
+
+**A good choice for:**
+
+- Tracker songs of 10 to 50 KB a minute, for games that must stay small.
+- Music that changes with the action: turn single channels or instruments up, down or off, in time with the beat.
+- Games that react to the song's own beats, rows and notes, such as rhythm games.
+
+**Better with something else:**
+
+- Music that only has to play and is already an OGG file: GameMaker's own audio_play_sound is enough, with no extension.
+- Changes that must be heard at once: they wait in the sound queue, about 0.15 to 0.2 seconds by default.
+- MIDI files are not supported: use GMFluidSynth, which plays them with a SoundFont (not in web games).
+
 ## Status
 
 Version 1.0.0, 2026-12-19, GameMaker runtime 2024.14.4.268. The demo tests itself with 437 checks; the same songs give the same samples, bit for bit, on every platform in the table.
