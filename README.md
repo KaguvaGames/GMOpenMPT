@@ -78,7 +78,7 @@ The project in `source/GMOpenMPT_gml`: a player with the moving pattern, levels 
 
 ## Support
 
-GMOpenMPT is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMOpenMPT is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
