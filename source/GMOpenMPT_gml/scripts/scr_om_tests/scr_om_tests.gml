@@ -666,6 +666,13 @@ function om_sounds()
     _note.destroy();
     _note.destroy();
     om_ok(openmpt_note_sound(_song, 40, 69) == undefined, "no instrument 40");
+    // made after another one was freed: in browsers every second one was silent (see tools/web/bridge.js)
+    for (var _i = 0; _i < 6; _i++)
+    {
+        _note = openmpt_note_sound(_song, 1, 69, 0.3);
+        om_ok(audio_exists(_note.sound), $"sound {_i + 1} after a freed one: {_note.sound}");
+        _note.destroy();
+    }
     var _all = openmpt_song_sound(_song);
     om_ok(_all != undefined, "a song as a sound");
     om_near(_all.seconds, 15.4, 0.15, "its length");

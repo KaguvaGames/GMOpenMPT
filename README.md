@@ -44,14 +44,14 @@ player.destroy();
 
 ## Status
 
-Version 1.0.0, 2026-12-19, GameMaker runtime 2024.14.4.268. The demo tests itself with 437 checks; the same songs give the same samples, bit for bit, on every platform in the table.
+Version 1.0.0, 2026-12-19, GameMaker runtime 2024.14.4.268. The demo tests itself with 443 checks (six are new since the runs with 437: sounds made after another one was freed); the same songs give the same samples, bit for bit, on every platform in the table.
 
 | Platform | Self-test | Where |
 |---|---|---|
-| Windows x64 | 437 passed, 0 failed | a PC |
+| Windows x64 | 443 passed, 0 failed | a PC, 2027-01-01 |
 | macOS (Apple processor) | 436 passed, 0 failed (one check was left out because a frame took 0.7 s; 437 the run before) | a Mac mini |
 | Linux x64 | 437 passed, 0 failed | Ubuntu 24.04, a virtual machine |
-| HTML5 | 435 passed, 0 failed (two checks need what browsers do not tell) | Edge without a window, drawing without a graphics card |
+| HTML5 | 441 passed, 0 failed (two checks need what browsers do not tell) | Edge without a window, drawing without a graphics card, 2027-01-01 |
 | Android | 437 passed, 0 failed | emulator, Android 15, arm64 |
 | iOS | 437 passed, 0 failed | iPhone 17 simulator |
 | iOS, real phone | 437 passed, 0 failed (silent: volume 0) | iPhone 13 |
